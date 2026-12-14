@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect width="200" height="200" rx="44" fill="#ffd1de"/>
+  <g transform="translate(0 -6) scale(1 1)">
+    <g fill="#fff" stroke="#fff" stroke-width="16" stroke-linejoin="round">
+      <path d="M40 86 L46 26 L92 60 Z"/>
+      <path d="M160 86 L154 26 L108 60 Z"/>
+      <path d="M28 112 C28 76 60 52 100 52 C140 52 172 76 172 112 L184 124 L168 128 C160 150 134 168 100 168 C66 168 40 150 32 128 L16 124 Z"/>
+    </g>
+    <g stroke="#4A2A1C" stroke-width="4.5" stroke-linejoin="round">
+      <path d="M40 86 L46 26 L92 60 Z" fill="#F7A04B"/>
+      <path d="M160 86 L154 26 L108 60 Z" fill="#F7A04B"/>
+      <path d="M28 112 C28 76 60 52 100 52 C140 52 172 76 172 112 L184 124 L168 128 C160 150 134 168 100 168 C66 168 40 150 32 128 L16 124 Z" fill="#F7A04B"/>
+    </g>
+    <path d="M54 70 L57 40 L80 58 Z M146 70 L143 40 L120 58 Z" fill="#FFB7C8" stroke="#F08AA4" stroke-width="2" stroke-linejoin="round"/>
+    <g stroke="#DF7A2A" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M100 56 V78"/><path d="M84 59 Q88 69 91 78"/><path d="M116 59 Q112 69 109 78"/>
+    </g>
+    <ellipse cx="100" cy="132" rx="36" ry="23" fill="#FFF3E0"/>
+    <g opacity="0.6"><ellipse cx="46" cy="127" rx="12" ry="6.5" fill="#FF9DB5"/><ellipse cx="154" cy="127" rx="12" ry="6.5" fill="#FF9DB5"/></g>
+    <g fill="none" stroke="#4A2A1C" stroke-width="5.5" stroke-linecap="round">
+      <path d="M56 105 Q69 86 82 105"/><path d="M118 105 Q131 86 144 105"/>
+    </g>
+    <path d="M91 115 Q100 111 109 115 Q105 125 100 127 Q95 125 91 115 Z" fill="#F58AA2" stroke="#D9607E" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M100 127 V132 M100 132 Q93 141 86 134 M100 132 Q107 141 114 134" fill="none" stroke="#4A2A1C" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
+</svg>

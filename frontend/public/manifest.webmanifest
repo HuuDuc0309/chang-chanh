@@ -1,0 +1,9 @@
+{
+  "name": "Cam và Trang",
+  "short_name": "Cam",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff1f5",
+  "theme_color": "#ffd1de",
+  "icons": [{ "src": "/cam-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
