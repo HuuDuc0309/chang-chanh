@@ -5,6 +5,7 @@ import {
   Controller,
   Delete,
   ExecutionContext,
+  ForbiddenException,
   Get,
   Injectable,
   NotFoundException,
@@ -37,8 +38,8 @@ import {
 } from './services';
 
 type AnyModel = Model<any>;
-const bad = (m: string) => new BadRequestException(m);
-const chkDate = (d: string) => {
+export const bad = (m: string) => new BadRequestException(m);
+export const chkDate = (d: string) => {
   if (!DATE_RE.test(d || '')) throw bad('Ngày không hợp lệ');
   return d;
 };
@@ -47,9 +48,9 @@ const chkHM = (v: any) => {
   if (!HM_RE.test(v)) throw bad('Giờ không hợp lệ (dạng 08:30)');
   return v as string;
 };
-const cleanText = (v: any, max = 300) => String(v ?? '').trim().slice(0, max);
+export const cleanText = (v: any, max = 300) => String(v ?? '').trim().slice(0, max);
 
-async function prepareImage(file: any): Promise<{ buf: Buffer; type: string; ext: string }> {
+export async function prepareImage(file: any): Promise<{ buf: Buffer; type: string; ext: string }> {
   if (!file) throw bad('Chưa chọn ảnh');
   if (!/^image\//.test(file.mimetype)) throw bad('Chỉ up được file ảnh');
   try {
@@ -65,6 +66,12 @@ async function prepareImage(file: any): Promise<{ buf: Buffer; type: string; ext
 // ---------------------------------------------------------------- Auth
 export const Public = () => SetMetadata('public', true);
 
+/** Vai trò: vợ (chủ web) và chồng (chỉ xem việc của vợ + viết phiếu bé vợ ngoan). Mặc định chỉ vợ được vào. */
+export type Role = 'wife' | 'husband';
+export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
+
+const sameSecret = (a: string, b: string) => b.length > 0 && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private jwt: JwtService, private reflector: Reflector) {}
@@ -73,18 +80,24 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const token = req.cookies?.cam_token;
     if (!token) throw new UnauthorizedException('Bạn cần đăng nhập');
+    let role: Role;
     try {
-      this.jwt.verify(token);
-      return true;
+      const p: any = this.jwt.verify(token);
+      role = p?.role === 'husband' ? 'husband' : 'wife'; // token cũ không có role = vợ
     } catch {
       throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
     }
+    const allowed = this.reflector.getAllAndOverride<Role[]>('roles', [ctx.getHandler(), ctx.getClass()]) || ['wife'];
+    if (!allowed.includes(role)) throw new ForbiddenException('Phần này không dành cho tài khoản của bạn nhé.');
+    req.role = role;
+    return true;
   }
 }
 
 const attempts = new Map<string, { n: number; at: number }>();
 
 @Controller('auth')
+@Roles('wife', 'husband')
 export class AuthController {
   constructor(private jwt: JwtService) {}
 
@@ -95,20 +108,24 @@ export class AuthController {
     const a = attempts.get(ip);
     if (a && Date.now() - a.at < 60000 && a.n >= 6) throw bad('Thử sai nhiều lần rồi, đợi 1 phút nhé.');
     const pw = String(body?.password ?? '');
-    const real = process.env.APP_PASSWORD || '';
-    const ok = real.length > 0 && pw.length === real.length && timingSafeEqual(Buffer.from(pw), Buffer.from(real));
-    if (!ok) {
+    // Mật khẩu của vợ và của chồng khác nhau; nhập đúng mật khẩu nào thì vào vai đó.
+    const role: Role | null = sameSecret(pw, process.env.APP_PASSWORD || '')
+      ? 'wife'
+      : sameSecret(pw, process.env.HUSBAND_PASSWORD || '')
+      ? 'husband'
+      : null;
+    if (!role) {
       attempts.set(ip, { n: a && Date.now() - a.at < 60000 ? a.n + 1 : 1, at: Date.now() });
       throw new UnauthorizedException('Sai mật khẩu rồi');
     }
     attempts.delete(ip);
-    res.cookie('cam_token', this.jwt.sign({ sub: 'me' }), {
+    res.cookie('cam_token', this.jwt.sign({ sub: role === 'wife' ? 'me' : 'husband', role }), {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.COOKIE_SECURE === 'true',
       maxAge: 30 * 24 * 3600 * 1000,
     });
-    return { ok: true };
+    return { ok: true, role };
   }
 
   @Post('logout')
@@ -118,8 +135,8 @@ export class AuthController {
   }
 
   @Get('me')
-  me() {
-    return { ok: true };
+  me(@Req() req: any) {
+    return { ok: true, role: req.role || 'wife' };
   }
 
   @Public()
@@ -166,6 +183,7 @@ export class TasksController {
   }
 
   @Get()
+  @Roles('wife', 'husband') // chồng được xem việc của vợ (chỉ xem)
   async list(@Query('date') date: string) {
     chkDate(date);
     const rows: any[] = await this.t.find({ date }).lean();
@@ -262,6 +280,7 @@ export class HabitsController {
   }
 
   @Get('today')
+  @Roles('wife', 'husband')
   today(@Query('date') date: string) {
     return this.days.habitsFor(chkDate(date || localDateStr()));
   }
@@ -541,10 +560,12 @@ export class DiaryController {
 }
 
 @Controller('files')
+@Roles('wife', 'husband')
 export class FilesController {
   constructor(private files: FilesService) {}
 
   @Post('upload')
+  @Roles('wife')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
   async upload(@UploadedFile() file: any) {
     const { buf, type, ext } = await prepareImage(file);
@@ -554,8 +575,11 @@ export class FilesController {
   }
 
   @Get('*')
-  async get(@Param('0') key: string, @Res() res: any) {
-    if (!key || key.includes('..') || !(key.startsWith('diary/') || key.startsWith('notes/'))) throw new NotFoundException();
+  async get(@Param('0') key: string, @Req() req: any, @Res() res: any) {
+    const isVoucherFile = !!key && (key.startsWith('voucher/') || key.startsWith('proof/'));
+    const ok = !!key && !key.includes('..') && (isVoucherFile || key.startsWith('diary/') || key.startsWith('notes/'));
+    // Chồng chỉ xem được ảnh trên phiếu và ảnh chuyển khoản, không xem được nhật ký / ghi chú của vợ.
+    if (!ok || (req.role === 'husband' && !isVoucherFile)) throw new NotFoundException();
     try {
       const { stream, type, size } = await this.files.stream(key);
       res.setHeader('Content-Type', type);
@@ -587,6 +611,7 @@ export class DaysController {
   }
 
   @Get('days/:date')
+  @Roles('wife', 'husband')
   async day(@Param('date') date: string) {
     chkDate(date);
     const day = await this.days.get(date);

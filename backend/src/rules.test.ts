@@ -106,3 +106,30 @@ test('7 ngày trong tuần luôn khác nhau, tuần sau lặp lại theo vòng',
 test('localDateStr theo giờ Việt Nam', () => {
   assert.equal(localDateStr(new Date('2026-12-14T17:30:00Z')), '2026-12-15');
 });
+
+import { countTicketDays, weekDates, weekStartOf } from './rules';
+
+test('tuần chạy từ thứ Hai đến Chủ nhật', () => {
+  // 2026-12-14 là thứ Hai, 2026-12-20 là Chủ nhật
+  assert.equal(weekStartOf('2026-12-14'), '2026-12-14');
+  assert.equal(weekStartOf('2026-12-17'), '2026-12-14');
+  assert.equal(weekStartOf('2026-12-20'), '2026-12-14');
+  assert.equal(weekStartOf('2026-12-21'), '2026-12-21');
+  assert.deepEqual(weekDates('2026-12-28'), [
+    '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
+  ]);
+});
+
+test('đếm số ngày có phiếu trong tuần (ngày nghỉ không tính)', () => {
+  const s: any = {
+    '2026-12-14': 'ticket',
+    '2026-12-15': 'ticket',
+    '2026-12-16': 'rest',
+    '2026-12-17': 'ticket',
+    '2026-12-18': 'missed',
+    '2026-12-19': 'ticket',
+    '2026-12-20': 'ticket',
+    '2026-12-21': 'ticket', // tuần sau, không tính
+  };
+  assert.equal(countTicketDays(s, '2026-12-14'), 5);
+});

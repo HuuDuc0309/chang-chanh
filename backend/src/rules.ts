@@ -141,3 +141,21 @@ export function pickCheerIndex(date: string, n: number): number {
 
 export const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// ---------------------------------------------------------------- Phiếu bé vợ ngoan (theo tuần)
+export const VOUCHER_MIN_DAYS = 5; // cần ít nhất 5/7 phiếu bé iu ngoan trong tuần
+export const VOUCHER_DEFAULT_AMOUNT = 100000;
+
+/** Ngày thứ Hai đầu tuần chứa `date` (tuần chạy từ thứ Hai đến Chủ nhật). */
+export function weekStartOf(date: string): string {
+  return addDays(date, -dowMon(date));
+}
+
+/** 7 ngày của tuần bắt đầu từ `weekStart`. */
+export function weekDates(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+}
+
+export function countTicketDays(status: Record<string, DayStatus>, weekStart: string): number {
+  return weekDates(weekStart).filter((d) => status[d] === 'ticket').length;
+}

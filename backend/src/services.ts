@@ -612,6 +612,21 @@ export class MailService {
     };
   }
 
+  /** Gửi email báo tin cho vợ (không làm hỏng việc chính nếu chưa cấu hình hoặc gửi lỗi). */
+  notifyWife(subject: string, bodyHtml: string) {
+    (async () => {
+      const st = await this.settings.get();
+      const t = this.transporter();
+      if (!st.email || !t || !process.env.SMTP_PASS) return;
+      await t.sendMail({
+        from: process.env.MAIL_FROM || process.env.SMTP_USER,
+        to: st.email,
+        subject,
+        html: this.wrap(subject, bodyHtml),
+      });
+    })().catch((e: any) => this.log.warn('Không gửi được thư báo: ' + (e?.message || e)));
+  }
+
   async send(slot: 'morning' | 'noon' | 'evening', to?: string) {
     const st = await this.settings.get();
     const email = to || st.email;

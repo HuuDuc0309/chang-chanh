@@ -21,6 +21,7 @@ import {
 } from './controllers';
 import { MODELS } from './schemas';
 import { AiService, DaysService, FilesService, MailService, QuotesService, SettingsService } from './services';
+import { VoucherController, VoucherService } from './vouchers';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { AiService, DaysService, FilesService, MailService, QuotesService, Setti
     SettingsController,
     AiController,
     MailController,
+    VoucherController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
@@ -56,6 +58,7 @@ import { AiService, DaysService, FilesService, MailService, QuotesService, Setti
     FilesService,
     AiService,
     MailService,
+    VoucherService,
   ],
 })
 export class AppModule {}

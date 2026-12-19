@@ -160,6 +160,33 @@ export const ChatSchema = new Schema(
   opts,
 );
 
+// Phiếu bé vợ ngoan: mỗi tuần đạt 5/7 phiếu bé iu ngoan thì chồng viết 1 phiếu + thưởng.
+export const VoucherSchema = new Schema(
+  {
+    weekStart: { type: String, unique: true, index: true }, // thứ Hai đầu tuần, YYYY-MM-DD
+    status: { type: String, enum: ['draft', 'sent'], default: 'draft' },
+    design: { type: Schema.Types.Mixed, default: null }, // hình dáng, màu, chữ, hình dán, ảnh…
+    amount: { type: Number, default: 100000 },
+    ticketDays: { type: Number, default: 0 }, // số phiếu bé iu ngoan trong tuần lúc viết
+    sentAt: { type: Date, default: null },
+    seenAt: { type: Date, default: null }, // vợ đã mở xem phiếu chưa
+    pay: {
+      type: new Schema(
+        {
+          status: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
+          proofKey: { type: String, default: '' },
+          paidAt: { type: Date, default: null },
+          note: { type: String, default: '' },
+          seenAt: { type: Date, default: null }, // vợ đã xem thông báo chuyển khoản chưa
+        },
+        { _id: false },
+      ),
+      default: () => ({ status: 'unpaid' }),
+    },
+  },
+  opts,
+);
+
 export const MODELS = [
   ['Task', TaskSchema],
   ['Habit', HabitSchema],
@@ -175,4 +202,5 @@ export const MODELS = [
   ['Setting', SettingSchema],
   ['MailLog', MailLogSchema],
   ['Chat', ChatSchema],
+  ['Voucher', VoucherSchema],
 ] as const;
