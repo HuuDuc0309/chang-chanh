@@ -13,6 +13,8 @@ export const TaskSchema = new Schema(
     goalId: { type: String, default: null },
     subjectId: { type: String, default: null },
     focusMinutes: { type: Number, default: 0 },
+    note: { type: String, default: '' },
+    excused: { type: Boolean, default: false }, // bỏ qua vì lý do chính đáng (cần có note)
   },
   opts,
 );
@@ -36,7 +38,10 @@ HabitLogSchema.index({ habitId: 1, date: 1 }, { unique: true });
 export const GoalSchema = new Schema(
   {
     title: { type: String, required: true },
-    type: { type: String, enum: ['year', 'month'], default: 'year' },
+    type: { type: String, enum: ['year', 'month', 'week'], default: 'year' },
+    year: { type: Number, default: null }, // mục tiêu năm / tháng
+    month: { type: Number, default: null }, // 1-12, mục tiêu tháng
+    weekStart: { type: String, default: null }, // thứ Hai đầu tuần, mục tiêu tuần
     deadline: { type: String, default: null }, // YYYY-MM-DD
     parentId: { type: String, default: null },
     pinned: { type: Boolean, default: false },
@@ -134,6 +139,7 @@ export const MailLogSchema = new Schema(
     slot: String,
     ok: Boolean,
     error: String,
+    attempts: Number,
   },
   opts,
 );

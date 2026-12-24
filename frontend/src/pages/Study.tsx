@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, refreshAll, useApi } from '../api';
-import { Empty, ErrorBox, Loading, NoteView, toast } from '../ui';
+import { Empty, ErrorBox, GoalOptions, Loading, NoteView, toast } from '../ui';
 import { fmtMinutes } from '../util';
 
 export default function Study() {
@@ -93,8 +93,7 @@ function SubjectPanel({ s, goals, run, onDeleted }: any) {
       </div>
       <label className="field"><span>Gắn với mục tiêu</span>
         <select value={s.goalId || ''} onChange={(e) => run(() => api.patch('/subjects/' + s._id, { goalId: e.target.value || null }))}>
-          <option value="">(không)</option>
-          {goals.map((g: any) => <option key={g._id} value={g._id}>{g.type === 'year' ? '🎯' : '📅'} {g.title}</option>)}
+          <GoalOptions goals={goals} selected={s.goalId} />
         </select>
       </label>
       <div className="row spread" style={{ marginBottom: 6 }}>

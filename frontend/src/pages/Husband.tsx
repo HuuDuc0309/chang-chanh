@@ -149,7 +149,11 @@ function HusbandHome() {
             <div key={t._id} className={'item ' + (t.done ? 'done' : '')}>
               <span>{t.done ? '✅' : '⬜'}</span>
               <span className="time">{t.start ? `${t.start}${t.end ? '–' + t.end : ''}` : 'Chưa xếp giờ'}</span>
-              <span className="title grow">{t.title}</span>
+              <div className="grow">
+                <span className="title">{t.title}</span>
+                {t.note && <div className="task-note">📝 {t.note}</div>}
+              </div>
+              {t.excused && <span className="chip excused">🙏 Được bỏ qua</span>}
               <span className={'chip p-' + t.priority}>{t.priority === 'main' ? 'Chính' : 'Phụ'}</span>
             </div>
           ))}

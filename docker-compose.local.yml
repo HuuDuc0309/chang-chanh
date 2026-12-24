@@ -1,0 +1,9 @@
+# Chỉ dùng khi chạy thử trên máy tính cá nhân, khi ảnh minio/minio không tải được từ Docker Hub.
+# Cách chạy: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+# File này KHÔNG tự động được dùng khi bạn chạy "docker compose up" bình thường (VPS không bị ảnh hưởng).
+services:
+  minio:
+    image: bitnamilegacy/minio:latest
+    command: !reset []
+    volumes: !override
+      - minio-data:/bitnami/minio/data

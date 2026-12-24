@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Cam, CamMood } from './Cam';
+import { weekStartOf } from './util';
 
 export function toast(msg: string) {
   window.dispatchEvent(new CustomEvent('cam-toast', { detail: msg }));
@@ -180,5 +181,43 @@ export function NoteView({ text }: { text: string }) {
         return m ? <img key={i} src={'/api/files/' + m[1]} alt="" /> : <span key={i}>{p}</span>;
       })}
     </div>
+  );
+}
+
+/** Danh sách mục tiêu trong ô chọn, nhóm theo năm / tháng / tuần. Mục tiêu tuần chỉ hiện khi có `date` và đúng tuần đó. */
+export function GoalOptions({ goals, date, selected }: { goals: any[]; date?: string; selected?: string | null }) {
+  const ws = date ? weekStartOf(date) : null;
+  const ok = (g: any) => g._id === selected || (!g.done && (g.type !== 'week' || (!!ws && g.weekStart === ws)));
+  const list = (goals || []).filter(ok);
+  const by = (t: string) => list.filter((g) => (g.type || 'year') === t);
+  const group = (t: string, label: string, icon: string, name: (g: any) => string) =>
+    by(t).length > 0 && (
+      <optgroup label={label}>
+        {by(t).map((g) => <option key={g._id} value={g._id}>{icon} {name(g)}</option>)}
+      </optgroup>
+    );
+  return (
+    <>
+      <option value="">(không)</option>
+      {group('year', 'Mục tiêu năm', '🎯', (g) => `${g.title} (${g.year})`)}
+      {group('month', 'Mục tiêu tháng', '📅', (g) => `${g.title} (T${g.month}/${g.year})`)}
+      {group('week', 'Mục tiêu tuần', '🗓️', (g) => g.title)}
+    </>
+  );
+}
+
+/** Ô ghi chú của một việc, kèm lựa chọn "bỏ qua vì lý do chính đáng". */
+export function TaskNoteFields({ note, excused, onNote, onExcused }: { note: string; excused: boolean; onNote: (v: string) => void; onExcused: (v: boolean) => void }) {
+  return (
+    <>
+      <label className="field"><span>📝 Ghi chú</span>
+        <textarea value={note} onChange={(e) => onNote(e.target.value)} placeholder="Ví dụ: hôm nay bé ốm nên chưa làm được…" style={{ minHeight: 70 }} maxLength={1000} />
+      </label>
+      <label className="row" style={{ marginBottom: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+        <input type="checkbox" checked={excused} onChange={(e) => onExcused(e.target.checked)} style={{ marginTop: 4 }} />
+        <span><b>🙏 Có lý do chính đáng, bỏ qua việc này</b><br /><span className="muted small">Việc này sẽ không bị tính vào phiếu bé iu ngoan của hôm nay. Cần ghi lý do ở ô ghi chú.</span></span>
+      </label>
+      {excused && !note.trim() && <p className="muted small" style={{ color: '#d6455d', marginTop: 0 }}>Bạn ghi lý do ở ô ghi chú để bỏ qua việc này nhé.</p>}
+    </>
   );
 }

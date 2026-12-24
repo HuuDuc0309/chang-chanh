@@ -5,6 +5,7 @@ import { ErrorBox, Loading, TimePicker, toast } from '../ui';
 
 export default function Settings({ onLogout }: { onLogout: () => void }) {
   const { data, error } = useApi<any>('/settings');
+  const { data: mail } = useApi<any>('/mail/status');
   const [s, setS] = useState<any>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
@@ -59,6 +60,12 @@ export default function Settings({ onLogout }: { onLogout: () => void }) {
         <label className="row" style={{ marginBottom: 10 }}>
           <input type="checkbox" checked={s.mailEnabled} onChange={(e) => set(['mailEnabled'], e.target.checked)} /> <b>Bật gửi thư tự động</b>
         </label>
+        {mail?.problem && (
+          <div className="card" style={{ background: '#fff0f0', borderColor: '#f4b3bd', marginBottom: 12 }}>
+            <b>⚠️ Email chưa gửi được</b>
+            <p style={{ margin: '4px 0 0' }}>{mail.problem}</p>
+          </div>
+        )}
         <div className="grid3">
           {([['morning', 'Buổi sáng'], ['noon', 'Buổi chiều'], ['evening', 'Buổi tối']] as const).map(([k, label]) => (
             <label key={k} className="field">
@@ -68,6 +75,18 @@ export default function Settings({ onLogout }: { onLogout: () => void }) {
             </label>
           ))}
         </div>
+        {mail && mail.recent.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <b className="small">Các lần gửi gần đây</b>
+            {mail.recent.map((l: any) => (
+              <div key={l.date + l.slot} className="small" style={{ marginTop: 4, color: l.ok ? 'inherit' : '#d6455d' }}>
+                {l.ok ? '✅' : '❌'} {l.date.split('-').reverse().join('/')} · {({ morning: 'Sáng', noon: 'Chiều', evening: 'Tối' } as any)[l.slot]}
+                {l.ok ? ' · đã gửi' : ` · chưa gửi được (đã thử ${l.attempts} lần)${l.error ? ': ' + l.error : ''}`}
+              </div>
+            ))}
+          </div>
+        )}
+        {mail && !mail.problem && mail.recent.length === 0 && <p className="muted small">Chưa có thư tự động nào được gửi. Bạn bấm “Gửi thử” để kiểm tra nhé.</p>}
         <p className="muted small" style={{ marginBottom: 0 }}>Sáng: việc hôm nay · Chiều: việc chính chưa xong · Tối: hỏi thăm, nhắc viết nhật ký và báo phiếu.</p>
       </div>
 

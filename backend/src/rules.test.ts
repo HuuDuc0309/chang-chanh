@@ -133,3 +133,21 @@ test('đếm số ngày có phiếu trong tuần (ngày nghỉ không tính)', (
   };
   assert.equal(countTicketDays(s, '2026-12-14'), 5);
 });
+
+test('việc được bỏ qua vì lý do chính đáng không tính vào phiếu', () => {
+  const ev = evaluate(
+    [
+      { priority: 'main', done: true },
+      { priority: 'main', done: false, excused: true },
+    ],
+    [],
+  );
+  assert.equal(ev.mainTotal, 1);
+  assert.equal(ev.excused, 1);
+  assert.equal(ev.qualified, true);
+});
+
+test('chỉ có việc được bỏ qua thì ngày không tự có phiếu', () => {
+  const ev = evaluate([{ priority: 'main', done: false, excused: true }], []);
+  assert.equal(ev.qualified, false);
+});

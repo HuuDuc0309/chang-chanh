@@ -422,3 +422,12 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--pink-d);
 
 .vc-actions { position: sticky; bottom: calc(var(--nav-h) + 8px); z-index: 7; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; background: rgba(255, 255, 255, 0.92); border: 2px solid var(--pink); border-radius: 999px; padding: 8px 14px; box-shadow: var(--shadow); backdrop-filter: blur(4px); }
 @media (min-width: 821px) { .vc-actions { bottom: 12px; } }
+
+/* Mục tiêu theo năm / tháng / tuần */
+.goal-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.goal-tile { text-align: left; background: #fff; border: 2px solid var(--pink-l); border-radius: 18px; padding: 12px 14px; cursor: pointer; box-shadow: var(--shadow); display: block; width: 100%; }
+.goal-tile:hover { border-color: var(--pink); transform: translateY(-1px); }
+.goal-tile-list { margin-top: 6px; display: grid; gap: 2px; }
+.goal-tile .tile-done { text-decoration: line-through; color: var(--ink-l); }
+.task-note { margin-top: 2px; font-size: 0.85rem; color: var(--ink-l); white-space: pre-wrap; }
+.chip.excused { background: #e9e2ff; color: #6a55c9; }

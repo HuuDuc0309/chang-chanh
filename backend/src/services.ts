@@ -536,7 +536,7 @@ const esc = (s: string) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   private log = new Logger('Mail');
   private tr: nodemailer.Transporter | null = null;
 
@@ -548,16 +548,59 @@ export class MailService {
     private quotes: QuotesService,
   ) {}
 
+  private running = false;
+
+  /** Lý do email chưa gửi được do thiếu cấu hình (null = đã cấu hình đủ). */
+  configProblem(): string | null {
+    if (!process.env.SMTP_HOST) return 'Máy chủ chưa được cấu hình gửi thư (thiếu SMTP_HOST trong file .env).';
+    if (!process.env.SMTP_USER) return 'Chưa điền địa chỉ Gmail dùng để gửi thư (SMTP_USER trong file .env).';
+    if (!(process.env.SMTP_PASS || '').trim())
+      return 'Chưa điền "mật khẩu ứng dụng" Gmail (SMTP_PASS trong file .env) nên chưa gửi được thư nào. Xem hướng dẫn trong README rồi chạy lại docker compose up -d --build.';
+    return null;
+  }
+
+  /** Dịch lỗi kỹ thuật của máy chủ thư sang câu dễ hiểu. */
+  private friendly(e: any): string {
+    const code = e?.code || '';
+    const msg = String(e?.message || e);
+    if (code === 'EAUTH' || /Invalid login|Username and Password not accepted|535/.test(msg))
+      return 'Gmail không chấp nhận tài khoản hoặc mật khẩu ứng dụng. Hãy tạo lại "Mật khẩu ứng dụng" (cần bật xác minh 2 bước) và dán vào SMTP_PASS. Lưu ý đây không phải mật khẩu Gmail thường.';
+    if (['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'ECONNREFUSED', 'EDNS', 'ENOTFOUND'].includes(code))
+      return 'Máy chủ không kết nối được tới Gmail (' + (code || msg) + '). Kiểm tra mạng của VPS hoặc cổng SMTP_PORT/SMTP_SECURE.';
+    return msg;
+  }
+
   private transporter() {
     if (this.tr) return this.tr;
     if (!process.env.SMTP_HOST) return null;
+    // Google hiển thị mật khẩu ứng dụng thành 4 nhóm có dấu cách, nên bỏ hết khoảng trắng cho chắc.
+    const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
     this.tr = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT || '587', 10),
       secure: process.env.SMTP_SECURE === 'true',
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass } : undefined,
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 30000,
     });
     return this.tr;
+  }
+
+  /** Tình trạng gửi thư để hiện ở trang Cài đặt. */
+  async status() {
+    const logs: any[] = await this.mlog.find().sort({ createdAt: -1 }).limit(9).lean();
+    return {
+      problem: this.configProblem(),
+      recent: logs.map((l) => ({
+        date: l.date,
+        slot: l.slot,
+        ok: !!l.ok,
+        error: l.error || '',
+        attempts: l.attempts || 1,
+        at: l.updatedAt || l.createdAt,
+      })),
+    };
   }
 
   private wrap(title: string, body: string) {
@@ -571,7 +614,9 @@ export class MailService {
   private taskLine(t: any) {
     const time = t.start ? `${t.start}${t.end ? '–' + t.end : ''}` : 'Chưa xếp giờ';
     const star = t.priority === 'main' ? '⭐ ' : '';
-    return `<li style="margin:6px 0">${star}<b>${esc(t.title)}</b> <span style="color:#b58b99">(${time})</span>${t.done ? ' ✅' : ''}</li>`;
+    const note = t.note ? `<div style="font-size:13px;color:#b58b99">📝 ${esc(t.note)}</div>` : '';
+    const mark = t.excused ? ' 🙏 (được bỏ qua)' : t.done ? ' ✅' : '';
+    return `<li style="margin:6px 0">${star}<b>${esc(t.title)}</b> <span style="color:#b58b99">(${time})</span>${mark}${note}</li>`;
   }
 
   async build(slot: 'morning' | 'noon' | 'evening', date = localDateStr()) {
@@ -591,7 +636,7 @@ export class MailService {
       };
     }
     if (slot === 'noon') {
-      const left = tasks.filter((t) => t.priority === 'main' && !t.done);
+      const left = tasks.filter((t) => t.priority === 'main' && !t.done && !t.excused);
       const hleft = habits.filter((h) => !h.done);
       const body = left.length || hleft.length
         ? `<p>Cam nhắc nhẹ: còn mấy việc chính chưa xong nè.</p><ul style="padding-left:18px">${left.map((t) => this.taskLine(t)).join('')}</ul>${hleft.length ? `<p><b>Thói quen chưa tick:</b> ${hleft.map((h) => esc(h.name)).join(', ')}</p>` : ''}`
@@ -604,7 +649,7 @@ export class MailService {
       : day.status === 'rest'
       ? '<p>Hôm nay là ngày nghỉ, bạn cứ nghỉ ngơi thật tốt nhé.</p>'
       : '<p>Hôm nay bạn <b>chưa nhận phiếu</b>. Còn thời gian đến tối, Cam tin bạn làm được!</p>';
-    const stats = ev ? `<p>Việc chính: ${ev.mainDone}/${ev.mainTotal} · Việc phụ: ${ev.subDone}/${ev.subTotal} · Thói quen: ${ev.habitDone}/${ev.habitTotal}</p>` : '';
+    const stats = ev ? `<p>Việc chính: ${ev.mainDone}/${ev.mainTotal} · Việc phụ: ${ev.subDone}/${ev.subTotal} · Thói quen: ${ev.habitDone}/${ev.habitTotal}${ev.excused ? ` · Được bỏ qua: ${ev.excused}` : ''}</p>` : '';
     const focus = await this.days.focusMinutes(date);
     return {
       subject: '🌙 Hôm nay của bạn thế nào? Cam hỏi thăm nè',
@@ -631,34 +676,63 @@ export class MailService {
     const st = await this.settings.get();
     const email = to || st.email;
     if (!email) throw new BadRequestException('Chưa có địa chỉ email nhận thư.');
-    const t = this.transporter();
-    if (!t) throw new ServiceUnavailableException('Chưa cấu hình máy chủ gửi thư (SMTP).');
+    const problem = this.configProblem();
+    if (problem) throw new ServiceUnavailableException(problem);
+    const t = this.transporter()!;
     const { subject, html } = await this.build(slot);
-    await t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to: email, subject, html });
+    try {
+      await t.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to: email, subject, html });
+    } catch (e: any) {
+      throw new ServiceUnavailableException(this.friendly(e));
+    }
   }
 
+  onModuleInit() {
+    const p = this.configProblem();
+    if (p) this.log.warn('Email chưa gửi được: ' + p);
+    else this.log.log('Email đã cấu hình, sẽ gửi theo giờ trong Cài đặt.');
+  }
+
+  /**
+   * Chạy mỗi phút. Thư được gửi khi đã đến giờ hẹn (và chưa quá 60 phút), chưa gửi thành công hôm nay.
+   * Nhờ vậy máy chủ khởi động lại hay chậm vài phút cũng không bị lỡ thư.
+   * Nếu gửi lỗi thì thử lại sau 10 phút, tối đa 3 lần.
+   */
   @Cron(CronExpression.EVERY_MINUTE)
   async tick() {
+    if (this.running) return;
+    this.running = true;
     try {
       const st = await this.settings.get();
-      if (!st.mailEnabled || !st.email || !process.env.SMTP_HOST) return;
-      const hm = localHM();
+      if (!st.mailEnabled || !st.email || this.configProblem()) return;
       const date = localDateStr();
+      const toMin = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
+      const nowMin = toMin(localHM());
       for (const slot of ['morning', 'noon', 'evening'] as const) {
-        if (st.mailTimes[slot] !== hm) continue;
-        if (await this.mlog.findOne({ date, slot })) continue;
-        await this.mlog.create({ date, slot, ok: false });
+        const late = nowMin - toMin(st.mailTimes[slot]);
+        if (late < 0 || late > 60) continue;
+        const rec: any = await this.mlog.findOne({ date, slot }).lean();
+        if (rec?.ok) continue;
+        if (rec) {
+          if ((rec.attempts || 1) >= 3) continue;
+          if (Date.now() - new Date(rec.updatedAt || rec.createdAt).getTime() < 10 * 60000) continue;
+        }
+        const attempts = (rec?.attempts || (rec ? 1 : 0)) + 1;
+        await this.mlog.updateOne({ date, slot }, { $set: { ok: false, attempts } }, { upsert: true });
         try {
           await this.send(slot);
-          await this.mlog.updateOne({ date, slot }, { ok: true });
+          await this.mlog.updateOne({ date, slot }, { $set: { ok: true, error: '' } });
           this.log.log(`Đã gửi thư ${slot}`);
         } catch (e: any) {
-          await this.mlog.updateOne({ date, slot }, { error: String(e?.message || e) });
-          this.log.error(`Gửi thư ${slot} lỗi: ${e?.message || e}`);
+          const m = String(e?.response?.message || e?.message || e);
+          await this.mlog.updateOne({ date, slot }, { $set: { error: m } });
+          this.log.error(`Gửi thư ${slot} lỗi (lần ${attempts}): ${m}`);
         }
       }
     } catch (e: any) {
       this.log.error('Lịch gửi thư lỗi: ' + (e?.message || e));
+    } finally {
+      this.running = false;
     }
   }
 }

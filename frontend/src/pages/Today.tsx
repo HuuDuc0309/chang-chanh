@@ -2,8 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, refreshAll, useApi } from '../api';
 import { Cam, CamMood } from '../Cam';
 import { PomodoroCard, usePomo } from '../Pomo';
-import { Bar, Empty, ErrorBox, Loading, Modal, TicketPaper, TimePicker, toast } from '../ui';
+import { Bar, Empty, ErrorBox, Loading, Modal, TaskNoteFields, TicketPaper, TimePicker, toast } from '../ui';
 import { addDays, daysUntil, fmtDate, fmtMinutes, greeting, todayStr } from '../util';
+
+function TaskNoteModal({ task, onClose, onSave }: { task: any; onClose: () => void; onSave: (v: { note: string; excused: boolean }) => void }) {
+  const [note, setNote] = useState<string>(task.note || '');
+  const [excused, setExcused] = useState<boolean>(!!task.excused);
+  return (
+    <Modal title="Ghi chú cho việc" onClose={onClose}>
+      <p style={{ marginTop: 0 }}><b>{task.title}</b></p>
+      <TaskNoteFields note={note} excused={excused} onNote={setNote} onExcused={setExcused} />
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Hủy</button>
+        <button className="btn" disabled={excused && !note.trim()} onClick={() => onSave({ note, excused })}>Lưu</button>
+      </div>
+    </Modal>
+  );
+}
 
 export default function Today() {
   const real = todayStr();
@@ -17,6 +32,7 @@ export default function Today() {
   const { data: yday } = useApi<any>(`/days/${yesterday}`);
   const [err, setErr] = useState('');
   const [showTicket, setShowTicket] = useState(false);
+  const [noteTask, setNoteTask] = useState<any>(null);
   const [justEarned, setJustEarned] = useState(false);
   const [dismissed, setDismissed] = useState(() => localStorage.getItem('cam-dismiss-' + yesterday) === '1');
   const prev = useRef<string | null>(null);
@@ -142,6 +158,7 @@ export default function Today() {
               <Bar label="🌱 Thói quen" value={ev?.habitDone || 0} max={ev?.habitTotal || 0} />
               <Bar label="🐾 Việc phụ (thêm)" value={ev?.subDone || 0} max={ev?.subTotal || 0} />
             </div>
+            {ev?.excused > 0 && <p className="muted small" style={{ margin: '6px 0 0' }}>🙏 {ev.excused} việc được bỏ qua vì lý do chính đáng (không tính vào phiếu).</p>}
             <p className="muted small" style={{ marginBottom: 0 }}>
               Xong hết việc chính và thói quen là nhận phiếu bé iu ngoan. Ngày chốt lúc 12h trưa hôm sau.
             </p>
@@ -175,11 +192,16 @@ export default function Today() {
         {loading && <Loading />}
         {tasks && tasks.length === 0 && <Empty mood="remind">Chưa có việc nào. Tối hôm trước bạn lên kế hoạch ở trang “Ngày mai” nha.</Empty>}
         {tasks?.map((t) => (
-          <div key={t._id} className={'item ' + (t.done ? 'done' : '')}>
+          <div key={t._id} className={'item ' + (t.done ? 'done' : '')} style={t.excused ? { opacity: 0.8 } : undefined}>
             <input type="checkbox" checked={t.done} onChange={() => toggleTask(t)} disabled={day?.closed} />
             <span className="time">{t.start ? `${t.start}${t.end ? '–' + t.end : ''}` : 'Chưa xếp giờ'}</span>
-            <span className="title grow">{t.title}</span>
+            <div className="grow">
+              <span className="title">{t.title}</span>
+              {t.note && <div className="task-note">📝 {t.note}</div>}
+            </div>
+            {t.excused && <span className="chip excused" title="Có lý do chính đáng nên không bị tính vào phiếu">🙏 Được bỏ qua</span>}
             <span className={'chip p-' + t.priority}>{t.priority === 'main' ? 'Chính' : 'Phụ'}</span>
+            {!day?.closed && <button className="icon-btn" title="Ghi chú / lý do bỏ qua" onClick={() => setNoteTask(t)}>📝</button>}
             {t.focusMinutes > 0 && <span className="muted small">⏱ {fmtMinutes(t.focusMinutes)}</span>}
             {!t.done && <button className="icon-btn" title="Bắt đầu Pomodoro cho việc này" onClick={() => { pomo.start(t._id, t.title); toast('Cam bắt đầu tính giờ cho bạn nè!'); }}>▶️</button>}
             {!day?.closed && <button className="icon-btn" title="Xóa" onClick={() => run(() => api.del('/tasks/' + t._id))}>🗑️</button>}
@@ -197,6 +219,14 @@ export default function Today() {
           </form>
         )}
       </div>
+
+      {noteTask && (
+        <TaskNoteModal
+          task={noteTask}
+          onClose={() => setNoteTask(null)}
+          onSave={(v) => run(async () => { await api.patch('/tasks/' + noteTask._id, v); setNoteTask(null); })}
+        />
+      )}
 
       {showTicket && (
         <Modal onClose={() => setShowTicket(false)}>

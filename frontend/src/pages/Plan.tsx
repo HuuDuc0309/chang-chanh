@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { api, refreshAll, useApi } from '../api';
-import { Empty, ErrorBox, Modal, TimePicker } from '../ui';
+import { Empty, ErrorBox, GoalOptions, Modal, TaskNoteFields, TimePicker } from '../ui';
 import { addDays, fmtDate, hmToMin, minToHM, nowHM, todayStr } from '../util';
 
 const START = 6 * 60; // 06:00
@@ -194,14 +194,17 @@ function EditTask({ task, goals, subjects, disabled, err, onClose, onSave, onDel
   const [end, setEnd] = useState(task.end || '');
   const [goalId, setGoalId] = useState(task.goalId || '');
   const [subjectId, setSubjectId] = useState(task.subjectId || '');
+  const [note, setNote] = useState<string>(task.note || '');
+  const [excused, setExcused] = useState<boolean>(!!task.excused);
   const [localErr, setLocalErr] = useState('');
 
   const save = () => {
     if (!title.trim()) return setLocalErr('Bạn chưa nhập tên việc nhé.');
     if (end && !start) return setLocalErr('Bạn cần chọn giờ bắt đầu trước khi chọn giờ kết thúc nhé.');
     if (start && end && end <= start) return setLocalErr('Giờ kết thúc phải sau giờ bắt đầu nhé (ví dụ 09:15 → 12:00 trưa).');
+    if (excused && !note.trim()) return setLocalErr('Bạn ghi lý do ở ô ghi chú để bỏ qua việc này nhé.');
     setLocalErr('');
-    onSave({ title, priority: prio, start: start || null, end: start ? end || null : null, goalId: goalId || null, subjectId: subjectId || null });
+    onSave({ title, priority: prio, start: start || null, end: start ? end || null : null, goalId: goalId || null, subjectId: subjectId || null, note, excused });
   };
 
   return (
@@ -227,10 +230,10 @@ function EditTask({ task, goals, subjects, disabled, err, onClose, onSave, onDel
       </label>
       <label className="field"><span>Gắn vào mục tiêu</span>
         <select value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-          <option value="">(không)</option>
-          {goals.map((g: any) => <option key={g._id} value={g._id}>{g.type === 'year' ? '🎯' : '📅'} {g.title}</option>)}
+          <GoalOptions goals={goals} date={task.date} selected={task.goalId} />
         </select>
       </label>
+      <TaskNoteFields note={note} excused={excused} onNote={setNote} onExcused={setExcused} />
       <div className="row spread">
         <button className="btn danger sm" onClick={onDelete} disabled={disabled}>Xóa việc</button>
         <div className="row">

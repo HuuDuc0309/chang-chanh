@@ -37,6 +37,26 @@ export function daysUntil(date: string): number {
   return Math.round((b - a) / 86400000);
 }
 
+/** Thứ Hai đầu tuần chứa `date` (tuần chạy từ thứ Hai đến Chủ nhật). */
+export function weekStartOf(date: string): string {
+  return addDays(date, -((dowOf(date) + 6) % 7));
+}
+
+/** Ngày/tháng, ví dụ 08/03. */
+export function fmtDM(date: string): string {
+  const [, m, d] = date.split('-');
+  return `${d}/${m}`;
+}
+
+/** Các tuần (thứ Hai đầu tuần) có ít nhất một ngày nằm trong tháng đó. */
+export function monthWeeks(year: number, month: number): string[] {
+  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+  const last = addDays(first, daysInMonth(first.slice(0, 7)) - 1);
+  const out: string[] = [];
+  for (let w = weekStartOf(first); w <= last; w = addDays(w, 7)) out.push(w);
+  return out;
+}
+
 export function monthOf(date: string) {
   return date.slice(0, 7);
 }

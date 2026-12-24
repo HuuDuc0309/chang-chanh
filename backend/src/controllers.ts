@@ -27,7 +27,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Model } from 'mongoose';
 import { randomUUID, timingSafeEqual } from 'crypto';
-import { DATE_RE, HM_RE, addDays, dowMon, localDateStr } from './rules';
+import { DATE_RE, HM_RE, addDays, dowMon, localDateStr, weekStartOf } from './rules';
 import {
   AiService,
   DaysService,
@@ -174,7 +174,14 @@ export class TasksController {
       }
     }
     if (b.date !== undefined) out.date = chkDate(b.date);
+    if (b.note !== undefined) out.note = cleanText(b.note, 1000);
+    if (b.excused !== undefined) out.excused = !!b.excused;
     return out;
+  }
+
+  /** Bỏ qua việc thì phải ghi lý do. */
+  private excuseOk(o: { note?: string; excused?: boolean }) {
+    if (o.excused && !(o.note || '').trim()) throw bad('Bạn ghi lý do ở ô ghi chú để được bỏ qua việc này nhé.');
   }
 
   private timeOk(o: { start?: string | null; end?: string | null }) {
@@ -197,6 +204,7 @@ export class TasksController {
     if (!f.date) throw bad('Thiếu ngày');
     this.days.assertEditable(f.date);
     this.timeOk(f);
+    this.excuseOk(f);
     const doc = await this.t.create(f);
     return { task: doc, day: await this.days.sync(f.date) };
   }
@@ -210,6 +218,7 @@ export class TasksController {
     if (f.date) this.days.assertEditable(f.date);
     this.timeOk({ start: f.start !== undefined ? f.start : cur.start, end: f.end !== undefined ? f.end : cur.end });
     if (f.start === null) f.end = null;
+    this.excuseOk({ note: f.note !== undefined ? f.note : cur.note, excused: f.excused !== undefined ? f.excused : cur.excused });
     const doc = await this.t.findByIdAndUpdate(id, { $set: f }, { new: true }).lean();
     const dates = new Set([cur.date, (doc as any).date]);
     let day: any = null;
@@ -336,7 +345,11 @@ export class GoalsController {
           done += s.done;
         }
       }
-      return { ...g, tasksTotal: total, tasksDone: done, progress: total ? Math.round((done / total) * 100) : null };
+      // Mục tiêu cũ (tạo trước khi chia theo năm/tháng/tuần) thì suy ra năm/tháng từ ngày hạn hoặc ngày tạo.
+      const ref: string = g.deadline || localDateStr(new Date(g.createdAt || Date.now()));
+      const year = g.year ?? +ref.slice(0, 4);
+      const month = g.type === 'month' ? g.month ?? +ref.slice(5, 7) : g.month ?? null;
+      return { ...g, year, month, tasksTotal: total, tasksDone: done, progress: total ? Math.round((done / total) * 100) : null };
     });
   }
 
@@ -346,12 +359,28 @@ export class GoalsController {
       o.title = cleanText(b.title, 200);
       if (!o.title) throw bad('Mục tiêu cần có tên');
     }
-    if (b.type !== undefined) o.type = b.type === 'month' ? 'month' : 'year';
+    if (b.type !== undefined) o.type = b.type === 'month' ? 'month' : b.type === 'week' ? 'week' : 'year';
+    if (b.year !== undefined) {
+      const y = Math.round(+b.year);
+      if (!(y >= 2000 && y <= 2100)) throw bad('Năm không hợp lệ');
+      o.year = y;
+    }
+    if (b.month !== undefined) {
+      const m = Math.round(+b.month);
+      if (!(m >= 1 && m <= 12)) throw bad('Tháng không hợp lệ');
+      o.month = m;
+    }
+    if (b.weekStart !== undefined) o.weekStart = b.weekStart ? weekStartOf(chkDate(b.weekStart)) : null;
     if (b.deadline !== undefined) o.deadline = b.deadline ? chkDate(b.deadline) : null;
     if (b.parentId !== undefined) o.parentId = b.parentId || null;
     if (b.pinned !== undefined) o.pinned = !!b.pinned;
     if (b.done !== undefined) o.done = !!b.done;
     if (b.note !== undefined) o.note = cleanText(b.note, 2000);
+    if (!partial) {
+      if (o.type === 'year' && !o.year) throw bad('Thiếu năm của mục tiêu');
+      if (o.type === 'month' && !(o.year && o.month)) throw bad('Thiếu tháng của mục tiêu');
+      if (o.type === 'week' && !o.weekStart) throw bad('Thiếu tuần của mục tiêu');
+    }
     return o;
   }
 
@@ -845,6 +874,11 @@ export class AiController {
 @Controller('mail')
 export class MailController {
   constructor(private mail: MailService) {}
+
+  @Get('status')
+  status() {
+    return this.mail.status();
+  }
 
   @Post('test')
   async test(@Body() b: any) {

@@ -48,15 +48,21 @@ export interface DayEval {
   subDone: number;
   habitTotal: number;
   habitDone: number;
+  /** Số việc được bỏ qua vì có lý do chính đáng (không tính vào phiếu). */
+  excused: number;
   qualified: boolean;
   stamp: boolean;
 }
 
-/** Đạt = xong hết việc chính + xong hết thói quen của ngày (và ngày đó có ít nhất 1 mục). */
+/**
+ * Đạt = xong hết việc chính + xong hết thói quen của ngày (và ngày đó có ít nhất 1 mục).
+ * Việc được đánh dấu `excused` (bỏ qua vì lý do chính đáng) không được tính vào ngày.
+ */
 export function evaluate(
-  tasks: { priority: Priority; done: boolean }[],
+  allTasks: { priority: Priority; done: boolean; excused?: boolean }[],
   habits: { done: boolean }[],
 ): DayEval {
+  const tasks = allTasks.filter((t) => !t.excused);
   const main = tasks.filter((t) => t.priority === 'main');
   const sub = tasks.filter((t) => t.priority !== 'main');
   const mainDone = main.filter((t) => t.done).length;
@@ -72,6 +78,7 @@ export function evaluate(
     subDone,
     habitTotal: habits.length,
     habitDone,
+    excused: allTasks.length - tasks.length,
     qualified,
     stamp,
   };
